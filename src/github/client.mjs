@@ -10,11 +10,30 @@ export function createGitHubClient(config = {}) {
   const tokenCache = new Map();
   const readCache = new Map();
   const readCacheTtlMs = Number.isFinite(Number(config.githubCacheTtlMs)) ? Number(config.githubCacheTtlMs) : 60_000;
-  const searchDelayMs = Number.isFinite(Number(config.githubSearchDelayMs)) ? Math.max(0, Number(config.githubSearchDelayMs)) : 2_000;
+  const searchDelayMs = Number.isFinite(Number(config.githubSearchDelayMs)) ? Math.max(0, Number(config.githubSearchDelayMs)) : 3_000;
+  const rateLimitRetries = Number.isFinite(Number(config.githubRateLimitRetries)) ? Math.floor(Math.max(0, Math.min(5, Number(config.githubRateLimitRetries)))) : 2;
+  const rateLimitFallbackMs = Number.isFinite(Number(config.githubRateLimitFallbackMs)) ? Math.max(0, Number(config.githubRateLimitFallbackMs)) : 60_000;
+  const rateLimitMaxWaitMs = Number.isFinite(Number(config.githubRateLimitMaxWaitMs)) ? Math.max(0, Number(config.githubRateLimitMaxWaitMs)) : 5 * 60_000;
   const requestTimeoutMs = Number.isFinite(Number(config.githubRequestTimeoutMs)) ? Math.max(0, Number(config.githubRequestTimeoutMs)) : 20_000;
   let nextSearchAt = 0;
 
   async function request(path, options = {}) {
+    const method = String(options.method || "GET").toUpperCase();
+    const maxRetries = ["GET", "HEAD"].includes(method) ? rateLimitRetries : 0;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await requestOnce(path, options);
+      } catch (error) {
+        if (!error?.rateLimited || attempt >= maxRetries) throw error;
+        const advertisedWaitMs = Number.isFinite(error.retryAfterMs) ? error.retryAfterMs : null;
+        if (advertisedWaitMs !== null && advertisedWaitMs > rateLimitMaxWaitMs) throw error;
+        const waitMs = advertisedWaitMs ?? Math.min(rateLimitMaxWaitMs, rateLimitFallbackMs * (2 ** attempt));
+        if (waitMs > 0) await delay(waitMs);
+      }
+    }
+  }
+
+  async function requestOnce(path, options = {}) {
     const url = `${apiBase}${path}`;
     const { signal: upstreamSignal, timeoutMs: optionTimeoutMs, ...fetchOptions } = options;
     const timeoutMs = Number.isFinite(Number(optionTimeoutMs)) ? Math.max(0, Number(optionTimeoutMs)) : requestTimeoutMs;
@@ -48,7 +67,11 @@ export function createGitHubClient(config = {}) {
       const data = text ? safeJson(text) : null;
       if (!response.ok) {
         const detail = data?.message || text || response.statusText;
-        throw new Error(`GitHub API ${response.status} ${response.statusText}: ${detail}`);
+        const error = new Error(`GitHub API ${response.status} ${response.statusText}: ${detail}`);
+        error.status = response.status;
+        error.rateLimited = isRateLimitResponse(response, detail);
+        error.retryAfterMs = rateLimitRetryDelayMs(response);
+        throw error;
       }
       return data;
     } catch (error) {
@@ -281,6 +304,115 @@ export function createGitHubClient(config = {}) {
     }));
   }
 
+  async function searchOpenPullRequests({ repository, query = "", limit = 20, installationId = "", signal = null }) {
+    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
+    const safeRepository = String(repository || "").trim();
+    if (!safeRepository) return [];
+    const normalizedQuery = normalizeOpenPullRequestSearchQuery({ repository: safeRepository, query });
+    await waitForSearchSlot();
+    const data = await readRequest(
+      installationId,
+      `/search/issues?q=${encodeURIComponent(normalizedQuery)}&sort=updated&order=desc&per_page=${safeLimit}`,
+      { signal }
+    );
+    const results = (data.items || [])
+      .filter((item) => item.pull_request)
+      .map((pullRequest) => ({
+        number: pullRequest.number,
+        title: pullRequest.title || "",
+        body: pullRequest.body || "",
+        state: pullRequest.state || "open",
+        htmlUrl: pullRequest.html_url || "",
+        updatedAt: pullRequest.updated_at || ""
+      }));
+    Object.defineProperty(results, "incompleteResults", {
+      value: Boolean(data.incomplete_results),
+      enumerable: false
+    });
+    Object.defineProperty(results, "totalCount", {
+      value: Number(data.total_count) || 0,
+      enumerable: false
+    });
+    return results;
+  }
+
+  async function searchOpenIssues({ query, limit = 20, installationId = "", signal = null }) {
+    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
+    const normalizedQuery = normalizeOpenIssueSearchQuery(query);
+    let searchQuery = normalizedQuery;
+    let repositoryRedirects = [];
+    let data;
+    try {
+      data = await searchOpenIssueData({ query: searchQuery, limit: safeLimit, installationId, signal });
+    } catch (error) {
+      if (error?.status !== 422) throw error;
+      const resolution = await resolveSearchRepositoryQualifiers({ query: searchQuery, installationId, signal });
+      if (resolution.query === searchQuery) throw error;
+      searchQuery = resolution.query;
+      repositoryRedirects = resolution.redirects;
+      data = await searchOpenIssueData({ query: searchQuery, limit: safeLimit, installationId, signal });
+    }
+    return {
+      query: searchQuery,
+      repositoryRedirects,
+      totalCount: Number(data.total_count) || 0,
+      incompleteResults: Boolean(data.incomplete_results),
+      items: (data.items || [])
+        .filter((item) => !item.pull_request)
+        .map((item) => ({
+          id: item.id || "",
+          repository: repositoryFromSearchItem(item),
+          repository_url: item.repository_url || "",
+          number: item.number || "",
+          title: item.title || "",
+          body: item.body || "",
+          author: item.user ? {
+            login: item.user.login || "",
+            type: item.user.type || ""
+          } : null,
+          author_association: item.author_association || "",
+          labels: item.labels || [],
+          state: item.state || "",
+          assignee: item.assignee || null,
+          assignees: item.assignees || [],
+          html_url: item.html_url || "",
+          updated_at: item.updated_at || "",
+          created_at: item.created_at || ""
+        }))
+    };
+  }
+
+  async function searchOpenIssueData({ query, limit, installationId, signal }) {
+    await waitForSearchSlot();
+    return readRequest(
+      installationId,
+      `/search/issues?q=${encodeURIComponent(query)}&sort=updated&order=desc&per_page=${limit}`,
+      { signal }
+    );
+  }
+
+  async function resolveSearchRepositoryQualifiers({ query, installationId, signal }) {
+    const repositories = [...new Set(
+      [...String(query || "").matchAll(/(?:^|\s)repo:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?=\s|$)/g)]
+        .map((match) => match[1])
+    )];
+    let resolvedQuery = query;
+    const redirects = [];
+    for (const repository of repositories) {
+      try {
+        const data = await readRequest(installationId, `/repos/${repository}`, { signal });
+        const canonical = String(data?.full_name || "");
+        if (!canonical || canonical.toLowerCase() === repository.toLowerCase()) continue;
+        const token = new RegExp(`(^|\\s)repo:${escapeRegExp(repository)}(?=\\s|$)`, "g");
+        resolvedQuery = resolvedQuery.replace(token, `$1repo:${canonical}`);
+        redirects.push({ from: repository, to: canonical });
+      } catch {
+        // Preserve the original 422 when repository identity cannot be resolved.
+      }
+    }
+    return { query: resolvedQuery, redirects };
+  }
+
   async function ensureLabel({ owner, repo, label, installationId }) {
     const definition = labelDefinitionFor(label);
     const encoded = encodeURIComponent(label);
@@ -311,6 +443,8 @@ export function createGitHubClient(config = {}) {
     collectRepositoryContext,
     collectRepositoryQueue,
     searchOpenPullRequestsForIssue,
+    searchOpenPullRequests,
+    searchOpenIssues,
     request
   };
 
@@ -523,6 +657,31 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function isRateLimitResponse(response, detail = "") {
+  const status = Number(response?.status);
+  if (status === 429) return true;
+  if (status !== 403) return false;
+  const remaining = response?.headers?.get?.("x-ratelimit-remaining");
+  return remaining === "0"
+    || Boolean(response?.headers?.get?.("retry-after"))
+    || /secondary rate limit|rate limit exceeded|abuse detection/i.test(String(detail));
+}
+
+function rateLimitRetryDelayMs(response) {
+  const retryAfter = response?.headers?.get?.("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) return Math.max(0, Math.ceil(seconds * 1_000));
+    const retryAt = Date.parse(retryAfter);
+    if (Number.isFinite(retryAt)) return Math.max(0, retryAt - Date.now());
+  }
+  if (response?.headers?.get?.("x-ratelimit-remaining") === "0") {
+    const resetSeconds = Number(response?.headers?.get?.("x-ratelimit-reset"));
+    if (Number.isFinite(resetSeconds)) return Math.max(0, resetSeconds * 1_000 - Date.now() + 1_000);
+  }
+  return null;
+}
+
 export async function createAppJwt(appId, privateKeyPath, nowSeconds = Math.floor(Date.now() / 1000)) {
   const privateKeyText = await readFile(privateKeyPath, "utf8");
   const header = base64urlJson({ alg: "RS256", typ: "JWT" });
@@ -563,6 +722,38 @@ function normalizeSearchItem(item, scope = "local") {
     mergedAt: item.pull_request?.merged_at || "",
     updatedAt: item.updated_at || ""
   };
+}
+
+function normalizeOpenIssueSearchQuery(query = "") {
+  const parts = String(query || "").trim().split(/\s+/).filter(Boolean);
+  const hasIssueQualifier = parts.some((part) => /^is:issue$/i.test(part));
+  const hasOpenQualifier = parts.some((part) => /^is:open$/i.test(part));
+  const normalized = [
+    ...(!hasIssueQualifier ? ["is:issue"] : []),
+    ...(!hasOpenQualifier ? ["is:open"] : []),
+    ...parts
+  ];
+  return normalized.join(" ");
+}
+
+function normalizeOpenPullRequestSearchQuery({ repository, query = "" } = {}) {
+  const parts = String(query || "").trim().split(/\s+/).filter(Boolean);
+  const hasRepoQualifier = parts.some((part) => /^repo:/i.test(part));
+  const hasPrQualifier = parts.some((part) => /^is:pr$/i.test(part));
+  const hasOpenQualifier = parts.some((part) => /^is:open$/i.test(part));
+  const normalized = [
+    ...(!hasRepoQualifier ? [`repo:${repository}`] : []),
+    ...(!hasPrQualifier ? ["is:pr"] : []),
+    ...(!hasOpenQualifier ? ["is:open"] : []),
+    ...parts
+  ];
+  return normalized.join(" ");
+}
+
+function repositoryFromSearchItem(item = {}) {
+  const apiUrl = String(item.repository_url || "");
+  const match = apiUrl.match(/\/repos\/([^/\s]+\/[^/\s]+)$/);
+  return match ? match[1] : "";
 }
 
 function extractIssueRefs(text, repository = "") {

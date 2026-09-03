@@ -17,7 +17,7 @@ The output is a maintainer queue, not a vibe score: labels, repair checklists, r
 
 ## Status
 
-PCF's public npm release is v0.1.2, including the `pcf-mcp` stdio server bin. Local main is preparing the next v0.1.3 readiness surface with the AI-assisted contribution posture gate and Agent Bus console contract scaffold. The recommended adoption path remains read-only first: run the GitHub Action or MCP smoke path, read one artifact, and decide whether it is useful before enabling anything else.
+PCF v0.2.0 is published on [npm](https://www.npmjs.com/package/premature-contribution-firewall/v/0.2.0) and as a [GitHub release](https://github.com/VrtxOmega/premature-contribution-firewall/releases/tag/v0.2.0). It adds the offline contribution lifecycle and salvage gate while preserving the impact-first serious scout, AI-assisted contribution posture gate, and fail-closed authority boundaries. The recommended adoption path remains read-only first: run one command, inspect one artifact, and decide whether it is useful before enabling anything else.
 
 Try it in one command, no install:
 
@@ -27,7 +27,7 @@ npx premature-contribution-firewall preflight your-pr-draft.json
 
 Current public state:
 
-- Published on npm: [`premature-contribution-firewall`](https://www.npmjs.com/package/premature-contribution-firewall) with `pcf` CLI (`evaluate`, `queue`, `preflight`, `setup`) and the `pcf-mcp` stdio server bin.
+- Published on npm: [`premature-contribution-firewall`](https://www.npmjs.com/package/premature-contribution-firewall) with the `pcf` CLI, including `lifecycle`, and the `pcf-mcp` stdio server bin.
 - Published on the GitHub Marketplace as a read-only Action with two modes: `workflow_dispatch` queue artifact and `pull_request` PR gate (step-summary verdict, optional `fail-on` blocking, no GitHub writes).
 - MCP server: `pcf-mcp` / `npm run mcp` exposes default-safe agent tools for scout, policy, repro, diff-shape, lane status/resume, evidence drafts, fixed local lane storage, and registry-readiness self-audit. The release gate verifies `npm pack` includes the bin before publish. See [docs/MCP.md](docs/MCP.md).
 - Contributor preflight: `pcf preflight` checks a draft PR or patch before submission, with a stable exit-code contract for hooks and CI.
@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Run PCF
-        uses: VrtxOmega/premature-contribution-firewall@v0.1.1
+        uses: VrtxOmega/premature-contribution-firewall@v0.2.0
         with:
           github-token: ${{ github.token }}
           limit: 25
@@ -117,7 +117,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: PCF readiness check
-        uses: VrtxOmega/premature-contribution-firewall@v0.1.0
+        uses: VrtxOmega/premature-contribution-firewall@v0.2.0
         with:
           fail-on: never
 ```
@@ -135,6 +135,48 @@ node src/cli.mjs preflight my-pr-draft.json --allow-repair
 ```
 
 Exit code 0 means ready to submit, 1 means not ready (with a fix-first checklist), 2 means usage error. Patch and mbox files are auto-detected and use the kernel-grade profile. The preflight is advisory: it does not guarantee acceptance and makes no GitHub writes.
+
+## Contribution Lifecycle And Salvage Gate
+
+Contributor preflight asks whether work is ready before submission. The lifecycle gate asks a different question after upstream has moved:
+
+> Did the defect disappear, did the patch merely drift, or is there a surviving invariant worth salvaging?
+
+```bash
+node src/cli.mjs lifecycle lifecycle-input.json
+node src/cli.mjs lifecycle lifecycle-input.json --format json
+node src/cli.mjs lifecycle lifecycle-input.json --format markdown
+```
+
+The input decomposes a contribution into atomic claim units. Each unit records its invariant, original reproduction, current defect state, patch applicability, upstream coverage, and observation-time evidence. PCF then emits one deterministic classification and controlled next action:
+
+| Lifecycle classification | Next action |
+| --- | --- |
+| `CURRENT_AND_APPLICABLE` | `review-current-patch` |
+| `DRIFTED_BUT_REBASEABLE` | `refresh-against-current-main` |
+| `SALVAGEABLE_INVARIANT` | `prepare-salvage-packet` |
+| `PARTIALLY_SUPERSEDED` | `extract-surviving-claim` |
+| `SUPERSEDED_EQUIVALENT` | `document-superseding-work` |
+| `INVALIDATED` | `close-as-invalidated` |
+| `NEEDS_MAINTAINER_DECISION` | `request-maintainer-decision` |
+
+Later outcomes and attribution can be recorded, but they are cryptographically excluded from the assessment fingerprint and never change the observation-time classification. This keeps lifecycle learning separate from the blinded prospective study and prevents hindsight leakage. The command is offline and read-only: it makes no network requests or GitHub writes, does not infer authorship, and does not certify correctness, mergeability, endorsement, or permission to publish.
+
+The fixture corpus at [`fixtures/contribution-lifecycle-cases.json`](fixtures/contribution-lifecycle-cases.json) includes a public-evidence Hermes Agent case where one atomic claim had been covered upstream while a second invariant survived a restructuring and required surgical salvage. The recorded later outcome remains provenance only; it is not classification evidence.
+
+### Public Lifecycle Evidence
+
+The lifecycle gate is calibrated against observed upstream outcomes as well as synthetic fixtures:
+
+- The live public record now contains **22 direct external pull-request merges**, including **16 PCF-era direct merges**. Maintainer-authored Hermes salvage and open credit remain separate from both counts.
+- [Hermes Agent #69696](https://github.com/NousResearch/hermes-agent/pull/69696) is an open, maintainer-authored broader solution that explicitly subsumes and credits my still-open [#43834](https://github.com/NousResearch/hermes-agent/pull/43834) for independently mapping the desktop login-shell `PATH` bug family. After another upstream startup refactor, Teknium refreshed the broader solution on August 6, preserved login-shell `PATH` resolution before backend selection and spawn, and reported clean TypeScript plus 12/12 shell-path tests; required CI is green. Neither PR is counted as a merge. The event demonstrates the difference between an aging point patch and a diagnosis that survives into a better system-wide design.
+- [Karakeep #2864](https://github.com/karakeep-app/karakeep/pull/2864) merged on July 26, 2026 and shipped in [Karakeep 0.33.1](https://github.com/karakeep-app/karakeep/releases/tag/v0.33.1), whose release notes credit `VrtxOmega` for both the screenshot-scrolling fix and the earlier IPv6 browser-host fix in [#2863](https://github.com/karakeep-app/karakeep/pull/2863). The one-line, component-local overflow correction was validated by the project's format, lint, typecheck, test, diff-check, and pre-commit gates. The long review queue did not broaden the patch or produce a requested technical rework.
+- [Kaoto forms #104](https://github.com/KaotoIO/forms/pull/104) merged into `1.x` on July 27, 2026 after project-member approval. The two-file fix traced a downstream Kaoto empty-state report to the owning shared forms package, removed an impossible “switch to All” instruction when `All` was already selected, and added focused regression coverage. The review produced no requested technical rework.
+- [freedesktop-rs/nmrs #521](https://github.com/freedesktop-rs/nmrs/pull/521) merged on August 4, 2026 after the maintainer compared two approaches, selected the contributor's original `InvalidInput` error-return design for the current release, implemented the final revision on the contributor branch, and merged the VrtxOmega-authored PR. The maintainer—not VrtxOmega—authored the final implementation commit.
+- [github/awesome-copilot #2476](https://github.com/github/awesome-copilot/pull/2476) merged on August 5, 2026 after human approval and required checks. It adds the non-executing `verify-agent-action` skill and generated install index to GitHub's public community Copilot collection. This is a direct external integration, not GitHub certification or endorsement of PCF or VERITAS.
+- [AgentTrust governance catalog #48](https://github.com/agentrust-io/awesome-ai-governance/pull/48) closed without merge because the same-day Trust Lab repository did not yet show independent adoption. The curator explicitly called that a timing judgment rather than a verdict on the work and invited a fresh submission after real users exist. PCF records the decline instead of converting it into a positive signal.
+
+These are author-run contribution outcomes, not maintainer endorsements of PCF or proof of product validity. The detailed evidence and retained gates are recorded in the [Upstream Contribution Learning Ledger](docs/UPSTREAM_CONTRIBUTION_LEDGER.md).
 
 ## Feedback Loop
 
@@ -204,7 +246,7 @@ For the maintainer-facing assumptions behind the tool, see [docs/MAINTAINER_OPER
 - Builds an auditable feedback calibration profile from local corrections and promoted candidates, then attaches close matches to future evaluations and queue items without hiding the base heuristic status or score.
 - Evaluates plain-text patch or mbox submissions with `evaluate-patch`, defaulting to `kernel-grade` discipline for email-style review.
 - Ships a deterministic maintainer benchmark corpus with 77 reproducible cases across PRs, issues, feature requests, large-maintainer process issues, repo-policy, repo-context, patch series, tool-use, kernel-grade, and review-budget pressure.
-- Ships a separate adversarial red-test corpus with 15 cases that preserve breakage residue for negated verification, suspicious paths, secret evasion, generated artifact churn, skipped-only CI, prompt-injection text, duplicate/context laundering, malformed batch input, and empty patch bodies.
+- Ships a separate adversarial red-test corpus with 29 cases that preserve breakage residue across contribution evaluation, Unicode/control-text evasion, serious-scout authority, repository context, lane gates, repro evidence, and malformed API input.
 - Exposes callable API endpoints for single, patch, batch, spec, and benchmark evaluation.
 - Includes a stricter `kernel-grade` profile for projects that want Linux-kernel-style patch discipline: concise subsystem subjects, human DCO sign-off, Fixes/stable discipline, maintainer routing, build/test evidence, review-budget control, and transparent tool provenance.
 
@@ -293,14 +335,19 @@ npm run redtest:write
 
 Current generated results live in [`docs/adversarial-red-team-results.md`](docs/adversarial-red-team-results.md):
 
-- 15/15 adversarial cases passing
+- 29/29 adversarial cases passing
 - negated test/verification claims no longer count as proof
 - suspicious repository paths are blocked before docs-only logic can bless them
 - AWS-style secret material is caught
 - generated/minified bundles need a source/rationale
 - skipped-only CI is treated as weak signal, not green signal
 - prompt-injection or review-bypass language is quarantined
+- zero-width and bidirectional controls cannot split prompt-injection or claimed-work phrases around analysis checks
 - malformed batch API payloads fail closed
+- incomplete or metadata-free serious-scout searches cannot authorize promotion
+- failed or unchecked open-PR overlap cannot be laundered into a clean handoff
+- empty repository context stays unchecked instead of passing duplicate search
+- bare, evidence-free, placeholder, or self-verified lane passes and verdict-only repro claims do not count as evidence
 - mixed queue labels cannot make a context or wait-state action explain itself as a reporter-evidence request
 - maintainer-owned queue items cannot be sent back to a generic reporter when maintainer judgment is the next action
 
@@ -578,12 +625,15 @@ npm run pilot:public -- --repository owner/repo --limit 10 --capture /tmp/pcf-ow
 npm run pilot:public:markdown -- --fixture /tmp/pcf-owner-repo-capture.json --write /tmp/pcf-owner-repo-replay.md
 npm run pilot:public:markdown -- --fixture /tmp/pcf-owner-repo-capture.json --bundle /tmp/pcf-owner-repo-export.md
 npm run pilot:scout -- --repository owner/repo --limit 10 --write /tmp/pcf-owner-repo-scout.md
+npm run scout:serious -- --write /tmp/pcf-serious-scout.md
 npm run pilot:watch -- --config config/watchlist.json --write /tmp/pcf-watchlist.md
 ```
 
 The public pilot artifact leads with `review-now` versus `send-repair-request`, breaks non-ready work into `nextAction` buckets, preserves repository-context findings such as duplicates, concurrent work, and upstream fixes, and records collection errors. `--capture` writes the normalized queue payload that PCF actually evaluated so future before/after comparisons can replay the same input with `--fixture` instead of depending on a live queue that may have changed. Captures include third-party issue/PR bodies and repository-context results; keep them private and do not commit them without maintainer consent. Set `GITHUB_TOKEN` or `GH_TOKEN` to a public-read token for larger pilots or repeated search-heavy runs; the guide reports only whether a token is configured and never returns the token value. PCF spaces GitHub search calls with `PCF_GITHUB_SEARCH_DELAY_MS` so multi-repo pilots do not collapse into secondary rate-limit noise.
 
 `npm run pilot:scout` is the contributor-scouting path. It runs the issue queue only, keeps the read-only/no-write posture, and adds `--contributor-preflight` so each `review-now` issue candidate is checked for exact open PR ownership signals such as an open PR body that references `#123`. A blocked result means another PR path needs inspection before cloning or coding. A candidate result is not permission to code; contribution policy and current-upstream behavior still need separate gates.
+
+`npm run scout:serious` is the broad GitHub-search path for finding serious upstream contribution leads outside a curated watchlist. It ranks open issue-search results by impact, reproduction evidence, scope, and maintainer signal, then blocks or down-ranks cosmetic/docs-only work, feature requests, duplicates, stale labels, assigned issues, and thin reports. `PROMOTE` additionally requires explicit complete collection integrity; requested open-PR overlap must be complete for every promotable row. It is documented in [docs/SERIOUS_SCOUT.md](docs/SERIOUS_SCOUT.md). A serious-scout candidate is permission to spend preflight time, not permission to code.
 
 `npm run pilot:watch` runs that same scout path across a curated watchlist and produces one contribution-radar report. It is documented in [docs/WATCHLIST.md](docs/WATCHLIST.md). Watchlist mode does not search all of GitHub, clone repositories, write patches, open pull requests, or contact maintainers.
 
@@ -738,7 +788,10 @@ PCF_COLLECT_REPOSITORY_CONTEXT=true
 PCF_UPSTREAM_REPOSITORY=upstream-owner/upstream-repo
 PCF_GITHUB_QUEUE_LIMIT=25
 PCF_GITHUB_CACHE_TTL_MS=60000
-PCF_GITHUB_SEARCH_DELAY_MS=2000
+PCF_GITHUB_SEARCH_DELAY_MS=3000
+PCF_GITHUB_RATE_LIMIT_RETRIES=2
+PCF_GITHUB_RATE_LIMIT_FALLBACK_MS=60000
+PCF_GITHUB_RATE_LIMIT_MAX_WAIT_MS=300000
 PCF_QUEUE_HISTORY_ENABLED=true
 PCF_QUEUE_HISTORY_PATH=
 PCF_QUEUE_HISTORY_LIMIT=50
