@@ -28,10 +28,16 @@ export const REQUIRED_WORKFLOW_SNIPPETS = [
   "npm run benchmark",
   "npm run redtest",
   "npm run demo:maintainer -- --fail-on-regression",
+  "npm run package:verify",
   "npm run benchmark:write",
   "npm run redtest:write",
   "npm run demo:maintainer:write",
-  "actions/upload-artifact@v7"
+  "node src/cli.mjs claim-integrity docs/claim-integrity-self-assessment-input.json --format json",
+  "node src/cli.mjs falsify docs/claim-integrity-falsification-input.json --format json",
+  "actions/upload-artifact@v7",
+  "windows-gates:",
+  "runs-on: windows-latest",
+  "npm run ci:gates"
 ];
 
 export const FORBIDDEN_WORKFLOW_SNIPPETS = [
@@ -58,9 +64,12 @@ export async function verifyCiWorkflow({ workflowPath = DEFAULT_WORKFLOW_PATH } 
     "npm run benchmark",
     "npm run redtest",
     "npm run demo:maintainer -- --fail-on-regression",
+    "npm run package:verify",
     "npm run benchmark:write",
     "npm run redtest:write",
     "npm run demo:maintainer:write",
+    "node src/cli.mjs claim-integrity docs/claim-integrity-self-assessment-input.json --format json",
+    "node src/cli.mjs falsify docs/claim-integrity-falsification-input.json --format json",
     "actions/upload-artifact@v7"
   ]);
 

@@ -1,3 +1,5 @@
+import { evaluateClaimIntegrity } from "./claim-integrity.mjs";
+
 const PASS_VERDICTS = new Set([
   "pass",
   "passed",
@@ -18,9 +20,6 @@ const FAIL_VERDICTS = new Set([
   "regression"
 ]);
 
-const FAILURE_TEXT = /\b(fail(?:ed|ing)?|error|exception|repro(?:duced)?|regression|mismatch|broken)\b/i;
-const FIXED_TEXT = /\b(pass(?:ed|es|ing)?|fixed|verified|works|success|ok)\b/i;
-
 export function evaluateReproGate(input = {}) {
   input = plainObject(input);
   const before = normalizeEvidence(input.before || input.baseline || {}, "before");
@@ -32,6 +31,24 @@ export function evaluateReproGate(input = {}) {
   const afterEvidence = { ...after, commands: afterCommands };
   const blockers = [];
   const warnings = [];
+  const claimIntegrity = input.claimIntegrity ? evaluateClaimIntegrity(input.claimIntegrity) : null;
+
+
+  if (claimIntegrity?.status === "blocked") {
+    blockers.push({
+      id: "claim-integrity-blocked",
+      severity: "blocker",
+      reason: claimIntegrity.summary,
+      blockerIds: claimIntegrity.blockers.map((entry) => entry.id)
+    });
+  } else if (claimIntegrity?.status === "review") {
+    warnings.push({
+      id: "claim-integrity-needs-review",
+      severity: "warning",
+      reason: claimIntegrity.summary,
+      warningIds: claimIntegrity.warnings.map((entry) => entry.id)
+    });
+  }
 
   const beforeHasFailure = hasFailureEvidence(beforeEvidence);
   const beforeHasEvidence = hasAnyEvidence(beforeEvidence);
@@ -45,7 +62,7 @@ export function evaluateReproGate(input = {}) {
   const afterPassed = afterHasEvidence
     && afterFailures.length === 0
     && !FAIL_VERDICTS.has(afterVerdict)
-    && (PASS_VERDICTS.has(afterVerdict) || afterCommands.some((command) => command.exitCode === 0) || FIXED_TEXT.test(afterEvidence.notes));
+    && (PASS_VERDICTS.has(afterVerdict) || afterCommands.some((command) => command.exitCode === 0));
 
   if (!beforeHasEvidence) {
     warnings.push({
@@ -132,12 +149,14 @@ export function evaluateReproGate(input = {}) {
       before: beforeEvidence,
       after: afterEvidence
     },
+    claimIntegrity,
     blockers,
     warnings,
     nonClaims: [
       "Repro gate evaluates caller-supplied evidence only.",
       "PCF MCP did not execute these commands.",
-      "A passing repro gate does not prove correctness without code review and maintainer judgment."
+      "A passing repro gate does not prove correctness without code review and maintainer judgment.",
+      "When claimIntegrity is supplied, a blocked claim-integrity assessment blocks this repro gate and a review assessment keeps it in review."
     ]
   };
 }
@@ -187,13 +206,13 @@ function normalizeArtifacts(values) {
 }
 
 function hasAnyEvidence(evidence) {
-  return Boolean(evidence.verdict || evidence.notes || evidence.commands.length);
+  return Boolean(evidence.verdict || evidence.commands.length);
 }
 
 function hasFailureEvidence(evidence) {
   if (FAIL_VERDICTS.has(evidence.verdict)) return true;
   if (evidence.commands.some((command) => command.exitCode !== null && command.exitCode !== 0)) return true;
-  return FAILURE_TEXT.test(evidence.notes);
+  return false;
 }
 
 function normalizeExitCode(value) {

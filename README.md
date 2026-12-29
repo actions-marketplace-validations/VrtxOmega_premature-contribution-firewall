@@ -17,26 +17,32 @@ The output is a maintainer queue, not a vibe score: labels, repair checklists, r
 
 ## Status
 
-PCF v0.2.0 is published on [npm](https://www.npmjs.com/package/premature-contribution-firewall/v/0.2.0) and as a [GitHub release](https://github.com/VrtxOmega/premature-contribution-firewall/releases/tag/v0.2.0). It adds the offline contribution lifecycle and salvage gate while preserving the impact-first serious scout, AI-assisted contribution posture gate, and fail-closed authority boundaries. The recommended adoption path remains read-only first: run one command, inspect one artifact, and decide whether it is useful before enabling anything else.
+PCF v0.2.0 is published on [npm](https://www.npmjs.com/package/premature-contribution-firewall/v/0.2.0) and as a [GitHub release](https://github.com/VrtxOmega/premature-contribution-firewall/releases/tag/v0.2.0). It adds the offline contribution lifecycle and salvage gate while preserving the impact-first serious scout, AI-assisted contribution posture gate, and fail-closed authority boundaries. **Current `main` is ahead of the published release** with additional repro-authority and Windows portability hardening; those changes are unreleased. The recommended adoption path remains read-only first: run one command, inspect one artifact, and decide whether it is useful before enabling anything else.
 
-Try it in one command, no install:
+Print help for the published release without needing any repository files (Node.js 22+):
 
 ```bash
-npx premature-contribution-firewall preflight your-pr-draft.json
+npx --yes --package=premature-contribution-firewall@0.2.0 pcf --help
 ```
+
+Follow the [install, sample preflight, and upgrade guide](docs/INSTALL.md) for a runnable example, pinned MCP setup, and verification of a packed install. `claim-integrity`, `falsify`, and `residue-register` are unreleased source features; installing npm `0.2.0` does not provide them.
 
 Current public state:
 
 - Published on npm: [`premature-contribution-firewall`](https://www.npmjs.com/package/premature-contribution-firewall) with the `pcf` CLI, including `lifecycle`, and the `pcf-mcp` stdio server bin.
 - Published on the GitHub Marketplace as a read-only Action with two modes: `workflow_dispatch` queue artifact and `pull_request` PR gate (step-summary verdict, optional `fail-on` blocking, no GitHub writes).
-- MCP server: `pcf-mcp` / `npm run mcp` exposes default-safe agent tools for scout, policy, repro, diff-shape, lane status/resume, evidence drafts, fixed local lane storage, and registry-readiness self-audit. The release gate verifies `npm pack` includes the bin before publish. See [docs/MCP.md](docs/MCP.md).
+- MCP server: `pcf-mcp` / `npm run mcp` exposes default-safe agent tools for scout, policy, repro, diff-shape, lane status/resume, evidence drafts, fixed local lane storage, and registry-readiness self-audit. Current release gates install the actual tarball and exercise its CLI/MCP command shims before publish. See [docs/MCP.md](docs/MCP.md).
 - Contributor preflight: `pcf preflight` checks a draft PR or patch before submission, with a stable exit-code contract for hooks and CI.
+- Public contribution replay: [actual signals, misses, and source-versus-npm differences](docs/examples/public-contributions/README.md), with frozen public inputs and an offline runner.
 - Initial release post: [v0.1.0 read-only maintainer queue pilot](docs/RELEASE_POST_V0_1_0.md).
 - Canonical output sample: [maintainer export bundle from PCF's own public queue](docs/MAINTAINER_EXPORT_SAMPLE.md).
 - Build history: [36-hour idea-to-v0.1.0 evidence capsule](docs/BUILD_ARC_36_HOURS.md).
 - Maintainer feedback tracker: [five-maintainer artifact-shape feedback pass](docs/MAINTAINER_FEEDBACK_TRACKER.md).
-- Real-world usage so far: author-run read-only shadow pilots against public queues, with two public briefs in this repo and private replay captures for calibration.
-- Upstream contribution learning ledger: [public wins, misses, blocked lanes, and gate changes](docs/UPSTREAM_CONTRIBUTION_LEDGER.md).
+- Real-world usage so far: author-run read-only shadow pilots against public queues, plus at least one independently owned public repository running the PCF PR Gate in advisory/read-only mode: [`rygel/outerstellar-platform`](https://github.com/rygel/outerstellar-platform/blob/main/.github/workflows/pcf-pr-gate.yml).
+- Current-main hardening after v0.2.0: narrative repro notes cannot establish gate outcomes or evidence presence; Windows/escaped-path CLI entrypoints and cross-platform path/newline tests were repaired. Study storage now rejects native Windows before accessing a store. The [verification workflow](.github/workflows/pcf-verification.yml) checks Linux and Windows, including installed-package commands; consult its completed runs for current results.
+- Claim integrity on current `main`: serious contribution evidence can now be evaluated as a **Claim -> Evidence Surface -> Positive/Negative Controls -> Verdict Reachability** contract. High-risk claims can require an explicit symptom/reachability/invariant/patch-mechanism chain; observed evidence outranks caller claims; routing context can expire; and falsification packets make the exact claim and break procedure portable. The September 27 hardening also fails required freshness closed when time bounds are unusable, refuses to infer evaluator independence from self-declared labels alone, and distinguishes moving refs from immutable source/artifact identity. See [Claim Integrity and Falsification](docs/CLAIM_INTEGRITY.md).
+- External technical feedback loop: [Agent Security Harness #622](https://github.com/msaleme/red-team-blue-team-agent-fabric/issues/622) converted a VrtxOmega reproduction into six upstream repair PRs, a 346-cell/19-family regression register reduced to zero, and release v4.26.0. A separate released-package retest reproduced the repaired nine-pole behavior. Follow-on checks then exposed the **mirror failure class** in [#628](https://github.com/msaleme/red-team-blue-team-agent-fabric/issues/628) and [#631](https://github.com/msaleme/red-team-blue-team-agent-fabric/issues/631): a guard can stop inventing verdicts yet still make legitimate PASS/FAIL outcomes unreachable. A separate Trust Lab Track 1 report by tolegm / AstraNL reproduced all 12 frozen result objects while exposing adjacent heartbeat-freshness and declared-grouping failures; those lessons are recorded in [the September 27 feedback note](docs/TRUST_LAB_EXTERNAL_REPRO_20260927.md). These are technical-impact signals, not PCF/VERITAS validation or direct-merge counts.
+- Upstream contribution learning ledger: [public wins, misses, blocked lanes, and gate changes](docs/UPSTREAM_CONTRIBUTION_LEDGER.md), with the latest [September 25 evidence refresh](docs/UPSTREAM_CONTRIBUTION_LEDGER_ADDENDUM_20260925.md) and [machine-readable census](docs/upstream-contribution-refresh-20260925.json).
 - AI-assisted contribution posture index: [evidence-based repo compatibility, not a maintainer blacklist](docs/AI_CONTRIBUTION_POSTURE_INDEX.md).
 - Still not a hosted service or write-enabled bot; every write surface stays opt-in and dry-run by default.
 - No target repository or maintainer listed in the pilot ledger is an endorsement.
@@ -136,6 +142,40 @@ node src/cli.mjs preflight my-pr-draft.json --allow-repair
 
 Exit code 0 means ready to submit, 1 means not ready (with a fix-first checklist), 2 means usage error. Patch and mbox files are auto-detected and use the kernel-grade profile. The preflight is advisory: it does not guarantee acceptance and makes no GitHub writes.
 
+## Claim Integrity And Falsification
+
+This section describes unreleased source. Use the checked-out CLI (`node src/cli.mjs`) until a release containing these commands is published.
+
+PCF no longer treats "there is a test/log/artifact" as the end of the evidence question.
+
+For serious claims it can ask:
+
+> **What observable surface makes this claim judgeable, and can the proof mechanism still reach both the safe and unsafe verdicts?**
+
+```bash
+node src/cli.mjs claim-integrity fixtures/claim-integrity-example.json
+node src/cli.mjs falsify falsification-input.json --format json
+```
+
+The claim-integrity gate can fail closed on:
+
+- decisive PASS/FAIL claims with no judgeable surface;
+- positive or negative controls that were never executed;
+- controls whose verdict pole is unreachable;
+- positive and negative controls that collapse to the same verdict;
+- caller-claimed metadata that contradicts higher-authority observed evidence;
+- required freshness with a missing assessment clock, invalid age bound, future-dated check, or stale context;
+- claims of independent verification supported only by self-declared evaluator labels;
+- high-risk fixes missing the symptom -> reachability -> invariant -> patch-mechanism chain;
+- contributor work that crosses maintainer-owned backport/release routing;
+- catalogue/product-shape mismatches;
+- stale overlap/ownership/routing evidence;
+- broad generalized invariants that still name untested shapes.
+
+A portable falsification packet carries exact target identity, immutable source commit or artifact digest, hashes, commands, parser rules, exceptions, controls, adjacent target shapes, and scope boundaries. Moving branch names do not count as frozen historical evidence. It is publication-ready only when the embedded claim-integrity assessment passes.
+
+In the contribution lane, `claimIntegrity` is mandatory after `repro` and before `diffShape`. The full doctrine is in [docs/CLAIM_INTEGRITY.md](docs/CLAIM_INTEGRITY.md).
+
 ## Contribution Lifecycle And Salvage Gate
 
 Contributor preflight asks whether work is ready before submission. The lifecycle gate asks a different question after upstream has moved:
@@ -160,7 +200,7 @@ The input decomposes a contribution into atomic claim units. Each unit records i
 | `INVALIDATED` | `close-as-invalidated` |
 | `NEEDS_MAINTAINER_DECISION` | `request-maintainer-decision` |
 
-Later outcomes and attribution can be recorded, but they are cryptographically excluded from the assessment fingerprint and never change the observation-time classification. This keeps lifecycle learning separate from the blinded prospective study and prevents hindsight leakage. The command is offline and read-only: it makes no network requests or GitHub writes, does not infer authorship, and does not certify correctness, mergeability, endorsement, or permission to publish.
+Later outcomes and attribution can be recorded, but they are cryptographically excluded from the assessment fingerprint and never change the observation-time classification. This keeps lifecycle learning separate from the blinded prospective study and prevents hindsight leakage. The command is offline and read-only: it makes no network requests or GitHub writes, does not infer authorship, and does not certify correctness, mergeability, endorsement, or permission to publish. Later lifecycle events can now be appended as typed provenance (`published`, `external-reviewed`, `externally-reproduced`, `remediated`, `released`, `release-retested`, and related states); the timeline is also excluded from classification and the assessment SHA-256.
 
 The fixture corpus at [`fixtures/contribution-lifecycle-cases.json`](fixtures/contribution-lifecycle-cases.json) includes a public-evidence Hermes Agent case where one atomic claim had been covered upstream while a second invariant survived a restructuring and required surgical salvage. The recorded later outcome remains provenance only; it is not classification evidence.
 
@@ -168,12 +208,15 @@ The fixture corpus at [`fixtures/contribution-lifecycle-cases.json`](fixtures/co
 
 The lifecycle gate is calibrated against observed upstream outcomes as well as synthetic fixtures:
 
-- The live public record now contains **22 direct external pull-request merges**, including **16 PCF-era direct merges**. Maintainer-authored Hermes salvage and open credit remain separate from both counts.
+- The live public record now contains **23 direct external pull-request merges**, including **17 PCF-era direct merges**. The latest addition is [ClickHouse #118352](https://github.com/ClickHouse/ClickHouse/pull/118352), merged September 24 after project-member review and approval. Maintainer-authored Hermes salvage and open credit remain separate from both counts.
 - [Hermes Agent #69696](https://github.com/NousResearch/hermes-agent/pull/69696) is an open, maintainer-authored broader solution that explicitly subsumes and credits my still-open [#43834](https://github.com/NousResearch/hermes-agent/pull/43834) for independently mapping the desktop login-shell `PATH` bug family. After another upstream startup refactor, Teknium refreshed the broader solution on August 6, preserved login-shell `PATH` resolution before backend selection and spawn, and reported clean TypeScript plus 12/12 shell-path tests; required CI is green. Neither PR is counted as a merge. The event demonstrates the difference between an aging point patch and a diagnosis that survives into a better system-wide design.
 - [Karakeep #2864](https://github.com/karakeep-app/karakeep/pull/2864) merged on July 26, 2026 and shipped in [Karakeep 0.33.1](https://github.com/karakeep-app/karakeep/releases/tag/v0.33.1), whose release notes credit `VrtxOmega` for both the screenshot-scrolling fix and the earlier IPv6 browser-host fix in [#2863](https://github.com/karakeep-app/karakeep/pull/2863). The one-line, component-local overflow correction was validated by the project's format, lint, typecheck, test, diff-check, and pre-commit gates. The long review queue did not broaden the patch or produce a requested technical rework.
 - [Kaoto forms #104](https://github.com/KaotoIO/forms/pull/104) merged into `1.x` on July 27, 2026 after project-member approval. The two-file fix traced a downstream Kaoto empty-state report to the owning shared forms package, removed an impossible “switch to All” instruction when `All` was already selected, and added focused regression coverage. The review produced no requested technical rework.
 - [freedesktop-rs/nmrs #521](https://github.com/freedesktop-rs/nmrs/pull/521) merged on August 4, 2026 after the maintainer compared two approaches, selected the contributor's original `InvalidInput` error-return design for the current release, implemented the final revision on the contributor branch, and merged the VrtxOmega-authored PR. The maintainer—not VrtxOmega—authored the final implementation commit.
 - [github/awesome-copilot #2476](https://github.com/github/awesome-copilot/pull/2476) merged on August 5, 2026 after human approval and required checks. It adds the non-executing `verify-agent-action` skill and generated install index to GitHub's public community Copilot collection. This is a direct external integration, not GitHub certification or endorsement of PCF or VERITAS.
+- [Tokio #8376](https://github.com/tokio-rs/tokio/pull/8376) remains open but received a human `APPROVED` review on September 25; GitHub currently reports it cleanly mergeable. It is **not** counted as a merge until the repository records one.
+- The September 25 refresh also records newly closed calibration lanes for .NET root-cause invalidation, an OpenSSL duplicate discovered after branch/repro repair, a catalogue product-shape mismatch, and a ClickHouse backport-routing mistake. Those misses produced new fail-closed gates rather than being hidden from the record.
+- [Agent Security Harness #622](https://github.com/msaleme/red-team-blue-team-agent-fabric/issues/622) is a different evidence class: the exact v4.25.0 release reproduced its stated three-pole claim but exposed four additional contentless-response shapes; the external owner independently reproduced one false-assurance row, upstream converted the findings into permanent guards, shipped v4.26.0, and the exact release then passed an independent nine-pole retest. Direct merge totals remain unchanged by this event.
 - [AgentTrust governance catalog #48](https://github.com/agentrust-io/awesome-ai-governance/pull/48) closed without merge because the same-day Trust Lab repository did not yet show independent adoption. The curator explicitly called that a timing judgment rather than a verdict on the work and invited a fresh submission after real users exist. PCF records the decline instead of converting it into a positive signal.
 
 These are author-run contribution outcomes, not maintainer endorsements of PCF or proof of product validity. The detailed evidence and retained gates are recorded in the [Upstream Contribution Learning Ledger](docs/UPSTREAM_CONTRIBUTION_LEDGER.md).
@@ -245,14 +288,17 @@ For the maintainer-facing assumptions behind the tool, see [docs/MAINTAINER_OPER
 - Promotes selected runnable feedback drafts into a separate local candidate corpus and replays that corpus against the current evaluator before anything is folded into the permanent benchmark.
 - Builds an auditable feedback calibration profile from local corrections and promoted candidates, then attaches close matches to future evaluations and queue items without hiding the base heuristic status or score.
 - Evaluates plain-text patch or mbox submissions with `evaluate-patch`, defaulting to `kernel-grade` discipline for email-style review.
-- Ships a deterministic maintainer benchmark corpus with 77 reproducible cases across PRs, issues, feature requests, large-maintainer process issues, repo-policy, repo-context, patch series, tool-use, kernel-grade, and review-budget pressure.
-- Ships a separate adversarial red-test corpus with 29 cases that preserve breakage residue across contribution evaluation, Unicode/control-text evasion, serious-scout authority, repository context, lane gates, repro evidence, and malformed API input.
+- Ships a deterministic maintainer benchmark corpus with 79 reproducible cases across PRs, issues, feature requests, large-maintainer process issues, repo-policy, repo-context, patch series, tool-use, kernel-grade, and review-budget pressure.
+- Ships a separate adversarial red-test corpus with 44 cases that preserve breakage residue across contribution evaluation, Unicode/control-text evasion, serious-scout authority, repository context, lane gates, repro evidence, and malformed API input.
 - Exposes callable API endpoints for single, patch, batch, spec, and benchmark evaluation.
 - Includes a stricter `kernel-grade` profile for projects that want Linux-kernel-style patch discipline: concise subsystem subjects, human DCO sign-off, Fixes/stable discipline, maintainer routing, build/test evidence, review-budget control, and transparent tool provenance.
 
-## Quick Start
+## Source Checkout And Browser UI
+
+For the published CLI/MCP package, use the [install guide](docs/INSTALL.md). The commands below need a checkout, including its development scripts and `public/` assets:
 
 ```bash
+git clone https://github.com/VrtxOmega/premature-contribution-firewall.git
 cd premature-contribution-firewall
 npm run check
 npm run repo:verify
@@ -284,7 +330,7 @@ npm run benchmark:write
 
 Current generated results live in [`docs/benchmark-results.md`](docs/benchmark-results.md):
 
-- 77/77 benchmark cases passing
+- 79/79 benchmark cases passing
 - standard PR readiness
 - issue triage readiness
 - repository policy enforcement
@@ -299,6 +345,8 @@ The benchmark is deterministic. It asserts expected outcomes over a public synth
 ## Real-World Calibration
 
 Synthetic fixtures are not enough. PCF's live-pilot rule is: when a real repository exposes a wrong assumption, preserve the evidence, fix the narrow evaluator behavior, and lock the lesson into tests, benchmark cases, red-test residue, or replayable feedback candidates.
+
+A public replay of Karakeep #2864 exposed a missed filtered pnpm command. The [pnpm evidence note](docs/PNPM_TEST_EVIDENCE.md) preserves the failing input, the narrow correction and its limits. This author-run retrospective is not outside adoption or independent validation.
 
 The maintainer proof report is in [docs/PILOT_REPORT.md](docs/PILOT_REPORT.md). The calibration method is documented in [docs/REAL_WORLD_CALIBRATION.md](docs/REAL_WORLD_CALIBRATION.md). The running ledger of pilot repositories, findings, fixes, artifact hashes, and public/private status lives in [docs/PILOT_LEDGER.md](docs/PILOT_LEDGER.md). Future read-only pilot candidates are tracked in [docs/PILOT_TARGETS.md](docs/PILOT_TARGETS.md).
 
